@@ -127,6 +127,7 @@ tfoot td { padding: 12px; }
     <div class="section-title">核心指标</div>
     <div class="kpi-row" id="kpi-row"></div>
     <div class="note">口径：<b>成交笔数</b>=主订单去重；新口径配置奖池用于订单准入，<b>电淘补贴金额</b>合计该子订单所有奖池权益；<b>实付金额</b>按每笔主订单计算：退款金额&gt;0（含部分退款）时为0，否则为成交金额−电淘补贴金额−退款金额；汇总实付金额为各订单实付金额之和；<b>预估佣金金额</b>=实付金额×佣金比例，退款金额&gt;0的订单佣金为0，实付为负的单仍按0计、不倒扣；<b>退款金额</b>为<b>当日退款金额</b>，不含历史与后续退款——最终退款需由运营事后上传退款状态，届时佣金随之重算，本页数字为「预估」。</div>
+    <div class="note" id="zero-day-note" style="display:none"></div>
     <div class="charts-row">
       <div class="chart-card wide"><div class="section-title">成交趋势</div><div id="chart-trend" style="height:300px"></div></div>
       <div class="chart-card narrow"><div class="section-title">佣金趋势</div><div id="chart-gmv" style="height:300px"></div></div>
@@ -163,7 +164,7 @@ tfoot td { padding: 12px; }
 </div>
 
 <script>
-const REGISTRY = {"f266c75af6dfee20":{"s":"667a952698c4b9d0a08aaef5b697a9bc","i":300000},"a53d34e16eaa808a":{"s":"3cdfe800642be49a1af399b5cb1fbc49","i":300000},"17975b9fb6770666":{"s":"c803955458b2da7b699ab1a2425ea656","i":300000},"6d1e86471d61bd7b":{"s":"b3cbaaa54519330e55b0ae1e68d7925d","i":300000}};
+const REGISTRY = {"f266c75af6dfee20":{"s":"3a6cb92cf73daed9a26b200e3e367e66","i":300000},"a53d34e16eaa808a":{"s":"760302279dffe644d7f86840018e4122","i":300000},"17975b9fb6770666":{"s":"a871564794790d377cf08363e658e245","i":300000},"6d1e86471d61bd7b":{"s":"41611ec390a6103288f4bddfda003b66","i":300000}};
 const KDF = { iterations: 300000, hash: 'SHA-256', keyBytes: 32, ivBytes: 12 };
 let DATA = null, FIELDS = [], role = '', ordPage = 1, ordSize = 20, chanPage = 1, chanSize = 7;
 let dailyPage = 1, dailySize = 7, dailyRows = [];
@@ -306,7 +307,17 @@ function boot(payload) {
   chartBox = {};
   document.getElementById('size-sel').value = '20';
   commChart = prepareCommissionCard();
-  buildIdent(); buildFilterBar(); quickRange(QUICK_DEFAULT); loadCharts(initCharts);
+  buildIdent(); buildZeroDayNote(); buildFilterBar(); quickRange(QUICK_DEFAULT); loadCharts(initCharts);
+}
+
+/* 受控零单日：引擎核验「当日有支付订单、有渠道点击、归因为零」后才允许发布为 0 单，必须明示 */
+function buildZeroDayNote() {
+  const zd = (DATA.meta.zeroDays || []).slice().sort();
+  const el = document.getElementById('zero-day-note');
+  if (!zd.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = '';
+  el.innerHTML = '<b>零单日说明</b>：' + zd.map(d => '<b>' + d + '</b> 当日无归因成交（0 单）').join('；')
+    + '。已核验当日上游支付订单与渠道点击均存在、严格归因口径下无成交，非数据缺失；源完整性未确认，可能存在迟到数据。';
 }
 
 function buildIdent() {
