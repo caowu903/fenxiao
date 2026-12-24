@@ -126,7 +126,7 @@ tfoot td { padding: 12px; }
     </div>
     <div class="section-title">核心指标</div>
     <div class="kpi-row" id="kpi-row"></div>
-    <div class="note">口径：<b>成交笔数</b>=主订单去重；新口径配置奖池用于订单准入，<b>电淘补贴金额</b>合计该子订单所有奖池权益；<b>实付金额</b>按每笔主订单计算：退款金额&gt;0（含部分退款）时为0，否则为成交金额−电淘补贴金额−退款金额；汇总实付金额为各订单实付金额之和；<b>预估佣金金额</b>=实付金额×佣金比例，退款金额&gt;0的订单佣金为0，实付为负的单仍按0计、不倒扣；<b>退款金额</b>为<b>当日退款金额</b>，不含历史与后续退款——最终退款需由运营事后上传退款状态，届时佣金随之重算，本页数字为「预估」。</div>
+    <div class="note">口径：<b>成交笔数</b>=主订单去重；<b>电淘补贴金额</b>在订单明细及明细导出中保留原值；汇总时，全额退款（退款金额等于成交金额且大于0）的主订单补贴按0计，未退款和部分退款订单保留原补贴；<b>实付金额</b>按每笔主订单计算：退款金额&gt;0（含部分退款）时为0，否则为成交金额−电淘补贴金额−退款金额；汇总实付金额为各订单实付金额之和；<b>预估佣金金额</b>=实付金额×佣金比例，退款金额&gt;0的订单佣金为0，实付为负的单仍按0计、不倒扣；<b>退款金额</b>为<b>当日退款金额</b>，不含历史与后续退款——最终退款需由运营事后上传退款状态，届时佣金随之重算，本页数字为「预估」。</div>
     <div class="note" id="zero-day-note" style="display:none"></div>
     <div class="charts-row">
       <div class="chart-card wide"><div class="section-title">成交趋势</div><div id="chart-trend" style="height:300px"></div></div>
@@ -164,7 +164,7 @@ tfoot td { padding: 12px; }
 </div>
 
 <script>
-const REGISTRY = {"f266c75af6dfee20":{"s":"6edeb39f9c756557bcc620655f7baf1d","i":300000},"a53d34e16eaa808a":{"s":"72c47ba73096d219545ef5aaa9257634","i":300000},"17975b9fb6770666":{"s":"21994ce089e70ff91ed47305496b5903","i":300000},"6d1e86471d61bd7b":{"s":"f0b0ea99807751da9d885b827212510f","i":300000}};
+const REGISTRY = {"f266c75af6dfee20":{"s":"f294095a9c51d6d88dd146ced094c07d","i":300000},"a53d34e16eaa808a":{"s":"fc8ec02790aa9e05d6755cf08d4e5999","i":300000},"17975b9fb6770666":{"s":"33556115050ab418f6632c00b057e083","i":300000},"6d1e86471d61bd7b":{"s":"d84b2ae784d635bdcb5d6a6abc4efec6","i":300000}};
 const KDF = { iterations: 300000, hash: 'SHA-256', keyBytes: 32, ivBytes: 12 };
 let DATA = null, FIELDS = [], role = '', ordPage = 1, ordSize = 20, chanPage = 1, chanSize = 7;
 let dailyPage = 1, dailySize = 7, dailyRows = [];
@@ -450,7 +450,15 @@ function quickRange(days) {
   applyFilter();
 }
 
-function sumOf(list, f) { let a = 0; list.forEach(o => { a += Number(o[f]) || 0; }); return r2(a); }
+// 只在从主订单生成汇总时剔除全退补贴；明细与明细 CSV 直接读取原值。
+function sumOf(list, f) {
+  let total = 0;
+  for (const o of list) {
+    if (f === 'subsidy' && r2(o.refund) > 0 && r2(o.refund) === r2(o.gmv)) continue;
+    total += Number(o[f]) || 0;
+  }
+  return r2(total);
+}
 
 function deriveView(list) {
   viewSummary = { orders: list.length };
